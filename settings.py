@@ -17,3 +17,33 @@ DEFAULT_AUTO_FIELD='django.db.models.BigAutoField'
 SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO','https')
 SESSION_COOKIE_SECURE=bool(os.getenv('RAILWAY_PUBLIC_DOMAIN'))
 CSRF_COOKIE_SECURE=SESSION_COOKIE_SECURE
+# SAS Session Configuration
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+
+# GitHub Codespaces Configuration
+# GitHub Codespaces Configuration
+if os.getenv('CODESPACE_NAME'):
+
+    CODESPACE_DOMAIN = (
+        f"{os.getenv('CODESPACE_NAME')}-8000."
+        f"{os.getenv('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN', 'app.github.dev')}"
+    )
+
+    ALLOWED_HOSTS += [
+        CODESPACE_DOMAIN,
+        'localhost',
+        '127.0.0.1',
+    ]
+
+    CSRF_TRUSTED_ORIGINS += [
+        f'https://{CODESPACE_DOMAIN}',
+        'http://localhost:8000',
+        'http://127.0.0.1:8000',
+    ]
+
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True

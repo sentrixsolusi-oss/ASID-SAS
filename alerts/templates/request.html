@@ -1,1 +1,270 @@
-{% extends 'base.html' %}{% block body %}<h2>Request Security</h2><p>Pilih bantuan yang dibutuhkan.</p>{% if msg %}<article role="status">{{ msg }}</article>{% endif %}<form method="post">{% csrf_token %}<label>Kode akses lokasi<input type="password" name="code" required autocomplete="off"></label>{% for key,item in kinds.items %}<button name="kind" value="{{ key }}" onclick="return confirm('Kirim request ini ke Security?')">{{ item.0 }}</button>{% endfor %}</form><small>Untuk keadaan darurat, hubungi Security secara langsung.</small>{% endblock %}
+
+{% extends 'base.html' %}
+{% block body %}
+
+<style>
+    .activation-card {
+        background: white;
+        padding: 28px;
+        border-radius: 18px;
+        text-align: center;
+    }
+
+    .activation-icon {
+        font-size: 48px;
+        margin-bottom: 10px;
+    }
+
+    .activation-card input {
+        text-align: center;
+        letter-spacing: 3px;
+    }
+
+    .activation-card label {
+        display: block;
+        text-align: left;
+        font-weight: 600;
+    }
+
+    .device-status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #dcfce7;
+        color: #166534;
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 20px;
+    }
+
+    .request-button {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 16px;
+        padding: 22px 18px;
+        border-radius: 14px;
+        margin-bottom: 12px;
+        transition: transform .15s, opacity .15s;
+    }
+
+    .request-button:hover {
+        opacity: .92;
+        transform: translateY(-2px);
+    }
+
+    .request-button:active {
+        transform: scale(.98);
+    }
+
+    .request-icon {
+        font-size: 32px;
+        width: 42px;
+        text-align: center;
+    }
+
+    .request-content {
+        flex: 1;
+    }
+
+    .request-title {
+        display: block;
+        font-size: 17px;
+        font-weight: 700;
+    }
+
+    .request-desc {
+        display: block;
+        font-size: 12px;
+        font-weight: 400;
+        opacity: .85;
+        margin-top: 5px;
+    }
+
+    .request-arrow {
+        font-size: 24px;
+    }
+
+    .type-A { background: #245caa; }
+    .type-B { background: #15803d; }
+    .type-C { background: #b45309; }
+    .type-D { background: #475569; }
+
+    .message-success {
+        background: #dcfce7;
+        color: #166534;
+        border-left: 4px solid #16a34a;
+    }
+
+    .message-error {
+        background: #fee2e2;
+        color: #991b1b;
+        border-left: 4px solid #dc2626;
+    }
+
+    .footer-info {
+        text-align: center;
+        margin-top: 24px;
+        line-height: 1.7;
+    }
+
+    @media (max-width: 480px) {
+        main {
+            padding: 16px;
+        }
+
+        header {
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 26px;
+        }
+
+        .request-button {
+            padding: 18px 14px;
+        }
+
+        .request-title {
+            font-size: 15px;
+        }
+    }
+</style>
+
+{% if msg %}
+<article role="status"
+    class="{% if success %}message-success{% else %}message-error{% endif %}">
+    {{ msg }}
+</article>
+{% endif %}
+
+
+{% if not activated %}
+
+<div class="activation-card">
+
+    <div class="activation-icon">🔐</div>
+
+    <h2>Device Activation</h2>
+
+    <p>
+        Aktivasi perangkat untuk mengakses
+        layanan Security.
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <input type="hidden"
+               name="form_action"
+               value="activate">
+
+        <label for="access-code">
+            Kode Akses
+        </label>
+
+        <input type="password"
+               id="access-code"
+               name="code"
+               placeholder="Masukkan kode akses"
+               autocomplete="off"
+               required>
+
+        <button type="submit">
+            Activate Device
+        </button>
+
+    </form>
+
+    <small>
+        Aktivasi hanya diperlukan sekali
+        selama sesi masih berlaku.
+    </small>
+
+</div>
+
+{% else %}
+
+<div class="device-status">
+    <span>● Device Activated</span>
+    <span>Employee Panel</span>
+</div>
+
+<h2>Request Security</h2>
+
+<p>Pilih bantuan Security yang dibutuhkan.</p>
+
+<form method="post">
+
+    {% csrf_token %}
+
+    <input type="hidden"
+           name="form_action"
+           value="send">
+
+    {% for key,item in kinds.items %}
+
+    <button type="submit"
+            name="kind"
+            value="{{ key }}"
+            class="request-button type-{{ key }}"
+            onclick="return confirm('Kirim permintaan bantuan ini ke Security?')">
+
+        <span class="request-icon">
+
+            {% if key == 'A' %}
+                🚪
+            {% elif key == 'B' %}
+                📦
+            {% elif key == 'C' %}
+                🚚
+            {% elif key == 'D' %}
+                🛡️
+            {% endif %}
+
+        </span>
+
+        <span class="request-content">
+
+            <span class="request-title">
+                {{ item.0 }}
+            </span>
+
+            <span class="request-desc">
+
+                {% if key == 'A' %}
+                    Permintaan buka pintu keluar
+                {% elif key == 'B' %}
+                    Penerimaan barang warehouse
+                {% elif key == 'C' %}
+                    Pengeluaran barang warehouse
+                {% elif key == 'D' %}
+                    Permintaan bantuan Security
+                {% endif %}
+
+            </span>
+
+        </span>
+
+        <span class="request-arrow">›</span>
+
+    </button>
+
+    {% endfor %}
+
+</form>
+
+{% endif %}
+
+<div class="footer-info">
+    <small>
+        Untuk keadaan darurat, hubungi Security
+        secara langsung.
+        <br>
+        ASID Security Alert System • V1.1
+    </small>
+</div>
+
+{% endblock %}
