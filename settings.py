@@ -47,3 +47,37 @@ if os.getenv('CODESPACE_NAME'):
 
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+
+# ==========================================
+# SAS V2.0 - REAL-TIME CONFIGURATION
+# ==========================================
+
+INSTALLED_APPS = [
+    'daphne',
+    'channels',
+] + INSTALLED_APPS
+
+ASGI_APPLICATION = 'settings_asgi.application'
+
+REDIS_URL = os.getenv('REDIS_URL')
+
+if REDIS_URL:
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {
+                'hosts': [REDIS_URL],
+            },
+        },
+    }
+
+elif os.getenv('RAILWAY_PUBLIC_DOMAIN'):
+    raise RuntimeError('REDIS_URL must be configured on Railway.')
+
+else:
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels.layers.InMemoryChannelLayer',
+        },
+    }
