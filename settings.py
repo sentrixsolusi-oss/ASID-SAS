@@ -81,3 +81,12 @@ else:
             'BACKEND': 'channels.layers.InMemoryChannelLayer',
         },
     }
+
+# ==========================================
+# SAS Desktop Agent Configuration
+# ==========================================
+
+SAS_DEVICE_TOKEN = os.getenv(
+    'SAS_DEVICE_TOKEN',
+    ''
+)
