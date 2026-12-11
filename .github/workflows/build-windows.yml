@@ -50,7 +50,7 @@ jobs:
       - name: Build Windows EXE
         working-directory: desktop_agent
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name ASID_Security_Agent --add-data "audio;audio" --collect-all PySide6 main.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name ASID_Security_Agent --add-data "audio;audio" --collect-all PySide6 --hidden-import websocket main.py
 
       - name: Upload Windows Application
         uses: actions/upload-artifact@v4
