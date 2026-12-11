@@ -13,6 +13,10 @@ from django.utils.crypto import salted_hmac
 
 from .models import Alert
 
+from .services import (
+    broadcast_new_alert,
+    broadcast_status_update,
+)
 
 KINDS = {
     'A': (
@@ -100,6 +104,14 @@ def request_page(request):
                     else:
                         alert = Alert.objects.create(kind=kind)
 
+                        transaction.on_commit(
+                            lambda: broadcast_new_alert(
+                                alert,
+                                KINDS[kind][0],
+                                KINDS[kind][1]
+                            )
+                        )
+
                         request.session['sas_message'] = (
                             f'Request #{alert.pk} berhasil dikirim. '
                             'Mohon tunggu Security.'
@@ -148,6 +160,7 @@ def queue(request):
     })
 
 
+
 @staff_member_required
 @require_POST
 def action(request):
@@ -175,5 +188,20 @@ def action(request):
 
     else:
         n = 0
+
+    # SAS V2.0 - Broadcast status update
+    if n:
+        new_status = (
+            'Acknowledged'
+            if act == 'ack'
+            else 'Completed'
+        )
+
+        transaction.on_commit(
+            lambda: broadcast_status_update(
+                int(pk),
+                new_status
+            )
+        )
 
     return JsonResponse({'ok': bool(n)})

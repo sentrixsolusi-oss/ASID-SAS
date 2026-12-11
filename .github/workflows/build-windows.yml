@@ -1,0 +1,78 @@
+name: Build SAS Windows Agent
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - development-v2
+    paths:
+      - 'desktop_agent/**'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies
+        working-directory: desktop_agent
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Validate Python source
+        run: python -m compileall -q .
+
+      - name: Verify required audio files
+        shell: pwsh
+        run: |
+          $files = @(
+            'desktop_agent/audio/metal_detector_exit.mp3',
+            'desktop_agent/audio/warehouse_incoming.mp3',
+            'desktop_agent/audio/warehouse_outgoing.mp3',
+            'desktop_agent/audio/security_assistance.mp3'
+          )
+          foreach ($file in $files) {
+            if (-not (Test-Path $file)) { throw "Required file is missing: $file" }
+          }
+
+      - name: Build Windows EXE
+        working-directory: desktop_agent
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name ASID_Security_Agent --add-data "audio;audio" --collect-all PySide6 --hidden-import websocket main.py
+
+      - name: Upload Windows Application
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASID_Security_Agent_Windows
+          path: desktop_agent/dist/ASID_Security_Agent.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create distribution package
+        shell: pwsh
+        run: |
+          $package = 'ASID_Security_Agent_Windows'
+          New-Item -ItemType Directory -Force $package | Out-Null
+          Copy-Item 'desktop_agent/dist/ASID_Security_Agent.exe' $package
+          Set-Content -Path "$package/README.txt" -Value 'Configure SAS_DEVICE_TOKEN as a Windows environment variable before starting the agent. Never share the token.'
+          Compress-Archive -Path "$package/*" -DestinationPath 'ASID_Security_Agent_Windows.zip' -Force
+
+      - name: Upload distribution package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASID_Security_Agent_Windows_Package
+          path: ASID_Security_Agent_Windows.zip
+          if-no-files-found: error
+          retention-days: 30
