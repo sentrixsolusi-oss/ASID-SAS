@@ -31,6 +31,22 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
+      - name: Validate Python source
+        run: python -m compileall -q .
+
+      - name: Verify required audio files
+        shell: pwsh
+        run: |
+          $files = @(
+            'desktop_agent/audio/metal_detector_exit.mp3',
+            'desktop_agent/audio/warehouse_incoming.mp3',
+            'desktop_agent/audio/warehouse_outgoing.mp3',
+            'desktop_agent/audio/security_assistance.mp3'
+          )
+          foreach ($file in $files) {
+            if (-not (Test-Path $file)) { throw "Required file is missing: $file" }
+          }
+
       - name: Build Windows EXE
         working-directory: desktop_agent
         run: |
@@ -41,5 +57,22 @@ jobs:
         with:
           name: ASID_Security_Agent_Windows
           path: desktop_agent/dist/ASID_Security_Agent.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create distribution package
+        shell: pwsh
+        run: |
+          $package = 'ASID_Security_Agent_Windows'
+          New-Item -ItemType Directory -Force $package | Out-Null
+          Copy-Item 'desktop_agent/dist/ASID_Security_Agent.exe' $package
+          Set-Content -Path "$package/README.txt" -Value 'Configure SAS_DEVICE_TOKEN as a Windows environment variable before starting the agent. Never share the token.'
+          Compress-Archive -Path "$package/*" -DestinationPath 'ASID_Security_Agent_Windows.zip' -Force
+
+      - name: Upload distribution package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASID_Security_Agent_Windows_Package
+          path: ASID_Security_Agent_Windows.zip
           if-no-files-found: error
           retention-days: 30
