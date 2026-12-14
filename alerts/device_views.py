@@ -124,7 +124,7 @@ def device_action(request):
         elif action == 'complete':
 
             updated = alert.filter(
-                status='Acknowledged'
+                status__in=('Waiting', 'Acknowledged')
             ).update(
                 status='Completed',
                 completed=now

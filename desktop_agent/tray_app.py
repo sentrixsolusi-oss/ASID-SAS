@@ -49,6 +49,7 @@ class SecurityAgent(QMainWindow):
         self.revision = 0
         self.last_played = {}
         self.play_counts = {}
+        self.auto_completing = set()
         self.current_alarm_id = None
 
         self.executor = ThreadPoolExecutor(max_workers=2)
@@ -155,6 +156,9 @@ class SecurityAgent(QMainWindow):
         self.complete_button.clicked.connect(
             lambda: self.send_action("complete")
         )
+
+        self.ack_button.hide()
+        self.complete_button.hide()
 
         action_layout = QHBoxLayout()
         action_layout.addWidget(self.ack_button)
@@ -627,6 +631,7 @@ class SecurityAgent(QMainWindow):
     def apply_action(self, data):
 
         self.action_busy = False
+        self.auto_completing.discard(data.get("id"))
         self.revision += 1
 
         self.update_alert_status(
@@ -776,6 +781,24 @@ class SecurityAgent(QMainWindow):
 
         if self.audio.is_playing():
             return
+
+        if self.current_alarm_id is not None:
+            alert_id = self.current_alarm_id
+            alert = self.alerts.get(alert_id, {})
+
+            if (
+                alert.get("status") == "Waiting"
+                and self.play_counts.get(alert_id, 0) >= MAX_ALARM_REPEATS
+                and alert_id not in self.auto_completing
+            ):
+                self.auto_completing.add(alert_id)
+                self.executor.submit(
+                    self.execute_action,
+                    alert_id,
+                    "complete"
+                )
+
+            self.current_alarm_id = None
 
         now = monotonic()
 
