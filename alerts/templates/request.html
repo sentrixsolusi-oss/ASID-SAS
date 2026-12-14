@@ -190,6 +190,20 @@
         .panel-heading p { margin-top: 6px; }
         header { padding: 26px 22px; }
     }
+
+    /* Final employee-panel overrides: keep the new design ahead of legacy CSS. */
+    main { max-width: 1200px; }
+    .request-area { max-width: 1120px; }
+    .request-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+    .request-button { min-height: 190px; padding: 28px; color: #10213f; border: 1px solid; box-shadow: none; }
+    .type-A { background: linear-gradient(145deg, #f6fbff, #dceeff); border-color: #9bcaff; }
+    .type-B { background: linear-gradient(145deg, #f3fff9, #dcfbed); border-color: #8de2b8; }
+    .type-C { background: linear-gradient(145deg, #fffaf3, #fff0da); border-color: #ffd19b; }
+    .type-D { background: linear-gradient(145deg, #f7f7ff, #e5e5ff); border-color: #b7b8ff; }
+    @media (max-width: 720px) {
+        .request-form { grid-template-columns: 1fr; gap: 14px; }
+        .request-button { min-height: 132px; padding: 20px; }
+    }
 </style>
 
 <div class="sas-shell">
