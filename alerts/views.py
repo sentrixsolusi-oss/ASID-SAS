@@ -8,7 +8,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.http import require_POST
 from django.http import JsonResponse
 from django.utils import timezone
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils.crypto import salted_hmac
 
 from .models import Alert
@@ -37,6 +37,18 @@ KINDS = {
         'Mohon bantuan Security.'
     ),
 }
+
+
+def lock_request_kind(kind):
+    """Serialize duplicate checks for the same request kind on PostgreSQL."""
+    if connection.vendor != 'postgresql':
+        return
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            'SELECT pg_advisory_xact_lock(hashtext(%s))',
+            [f'sas-request-kind:{kind}']
+        )
 
 
 def request_page(request):
@@ -88,6 +100,8 @@ def request_page(request):
 
             else:
                 with transaction.atomic():
+
+                    lock_request_kind(kind)
 
                     duplicate = Alert.objects.filter(
                         kind=kind,
