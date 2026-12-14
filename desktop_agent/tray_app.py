@@ -817,6 +817,11 @@ class SecurityAgent(QMainWindow):
                     alert_id,
                     "complete"
                 )
+            elif alert.get("status") == "Waiting":
+                # Start the repeat interval after the MP3 has finished.
+                self.last_played[alert_id] = (
+                    monotonic() + ALARM_REPEAT_INTERVAL
+                )
 
             self.current_alarm_id = None
 
