@@ -93,7 +93,7 @@
 
     .request-area .panel-heading { margin-top: 0; }
     .request-area .panel-heading h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); }
-    .request-area form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 30px; }
+    .request-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 30px; }
 
     .request-button { min-height: 190px; padding: 28px; border-radius: 22px; color: #10213f; text-shadow: none; border: 1px solid; box-shadow: none; }
     .request-button:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(40, 88, 140, .18); }
@@ -115,7 +115,7 @@
         .sas-title-row { padding: 38px 0 60px; }
         .shield-mark { font-size: 42px; margin-right: 14px; }
         .sas-statusbar { margin-left: 8px; margin-right: 8px; padding: 14px 16px; }
-        .request-area form { grid-template-columns: 1fr; gap: 14px; }
+        .request-form { grid-template-columns: 1fr; gap: 14px; }
         .request-button { min-height: 132px; padding: 20px; }
         .request-title { font-size: 1.15rem; }
     }
@@ -368,7 +368,7 @@
         layanan Security.
     </p>
 
-    <form method="post">
+    <form method="post" class="activation-form">
         {% csrf_token %}
 
         <input type="hidden"
@@ -413,7 +413,7 @@
     </div>
 </div>
 
-<form method="post">
+<form method="post" class="request-form">
 
     {% csrf_token %}
 
