@@ -780,7 +780,7 @@ class SecurityAgent(QMainWindow):
         if self.exiting:
             return
 
-        if self.audio.is_playing():
+        if self.audio.is_busy():
             return
 
         waiting = [

@@ -20,6 +20,11 @@ class AudioManager(QObject):
 
         self.player = QMediaPlayer()
 
+        # QMediaPlayer starts asynchronously. Keep an explicit busy state so
+        # the alarm timer and WebSocket events cannot start the same audio
+        # twice before Qt reports PlayingState.
+        self._busy = False
+
         self.player.setAudioOutput(
             self.audio_output
         )
@@ -28,10 +33,26 @@ class AudioManager(QObject):
             self.on_error
         )
 
+        self.player.mediaStatusChanged.connect(
+            self.on_media_status_changed
+        )
+
     def on_error(self, error, message):
+        self._busy = False
         self.error_received.emit(message)
 
+    def on_media_status_changed(self, status):
+        if status in (
+            QMediaPlayer.MediaStatus.EndOfMedia,
+            QMediaPlayer.MediaStatus.InvalidMedia,
+            QMediaPlayer.MediaStatus.NoMedia,
+        ):
+            self._busy = False
+
     def play(self, kind):
+
+        if self._busy or self.is_playing():
+            return False
 
         filename = AUDIO_FILES.get(kind)
 
@@ -49,6 +70,7 @@ class AudioManager(QObject):
             return False
 
         self.player.stop()
+        self._busy = True
 
         self.player.setSource(
             QUrl.fromLocalFile(
@@ -67,7 +89,11 @@ class AudioManager(QObject):
             == QMediaPlayer.PlaybackState.PlayingState
         )
 
+    def is_busy(self):
+        return self._busy or self.is_playing()
+
     def stop(self):
+        self._busy = False
         self.player.stop()
 
     def test_speaker(self):
