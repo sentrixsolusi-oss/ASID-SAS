@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
 from config import (
     APP_NAME,
     APP_VERSION,
-    ALARM_REPEAT_INTERVAL
+    ALARM_REPEAT_INTERVAL,
+    MAX_ALARM_REPEATS
 )
 
 from api_client import APIClient
@@ -47,6 +48,7 @@ class SecurityAgent(QMainWindow):
 
         self.revision = 0
         self.last_played = {}
+        self.play_counts = {}
         self.current_alarm_id = None
 
         self.executor = ThreadPoolExecutor(max_workers=2)
@@ -530,6 +532,12 @@ class SecurityAgent(QMainWindow):
             if alert_id in self.alerts
         }
 
+        self.play_counts = {
+            alert_id: count
+            for alert_id, count in self.play_counts.items()
+            if alert_id in self.alerts
+        }
+
         self.refresh_ui()
         self.play_pending_alarm()
 
@@ -653,6 +661,7 @@ class SecurityAgent(QMainWindow):
 
                 self.alerts.pop(alert_id, None)
                 self.last_played.pop(alert_id, None)
+                self.play_counts.pop(alert_id, None)
 
             else:
 
@@ -784,6 +793,7 @@ class SecurityAgent(QMainWindow):
         eligible = [
             alert
             for alert in waiting
+            if self.play_counts.get(alert["id"], 0) < MAX_ALARM_REPEATS
             if now - self.last_played.get(
                 alert["id"], float("-inf")
             ) >= ALARM_REPEAT_INTERVAL
@@ -805,6 +815,9 @@ class SecurityAgent(QMainWindow):
         self.current_alarm_id = alert["id"]
 
         self.last_played[alert["id"]] = now
+        self.play_counts[alert["id"]] = (
+            self.play_counts.get(alert["id"], 0) + 1
+        )
 
         if not self.audio.play(alert.get("kind")):
 
