@@ -7,6 +7,11 @@ on:
       - development-v2
     paths:
       - 'desktop_agent/**'
+      - 'alerts/**'
+      - 'manage.py'
+      - 'settings.py'
+      - 'settings_asgi.py'
+      - 'urls.py'
       - '.github/workflows/build-windows.yml'
 
 permissions:
