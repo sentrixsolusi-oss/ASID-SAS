@@ -650,6 +650,7 @@ class SecurityAgent(QMainWindow):
     def on_action_failed(self, message):
 
         self.action_busy = False
+        self.auto_completing.clear()
 
         self.status_label.setText(
             f"Action Failed: {message}"
@@ -782,6 +783,25 @@ class SecurityAgent(QMainWindow):
         if self.audio.is_playing():
             return
 
+        waiting = [
+            alert
+            for alert in self.alerts.values()
+            if alert.get("status") == "Waiting"
+        ]
+
+        for alert in waiting:
+            alert_id = alert["id"]
+            if (
+                self.play_counts.get(alert_id, 0) >= MAX_ALARM_REPEATS
+                and alert_id not in self.auto_completing
+            ):
+                self.auto_completing.add(alert_id)
+                self.executor.submit(
+                    self.execute_action,
+                    alert_id,
+                    "complete"
+                )
+
         if self.current_alarm_id is not None:
             alert_id = self.current_alarm_id
             alert = self.alerts.get(alert_id, {})
@@ -801,12 +821,6 @@ class SecurityAgent(QMainWindow):
             self.current_alarm_id = None
 
         now = monotonic()
-
-        waiting = [
-            alert
-            for alert in self.alerts.values()
-            if alert.get("status") == "Waiting"
-        ]
 
         if not waiting:
 

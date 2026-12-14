@@ -44,7 +44,8 @@ class WebSocketClient(QThread):
         self.error_received.emit(str(error))
 
     def on_close(self, ws, code, message):
-        self.disconnected.emit()
+        # The run loop emits the authoritative disconnect event in finally.
+        pass
 
     def run(self):
 
