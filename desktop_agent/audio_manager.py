@@ -53,7 +53,6 @@ class AudioManager(QObject):
                 self._kind = None
         elif status in (
             QMediaPlayer.MediaStatus.InvalidMedia,
-            QMediaPlayer.MediaStatus.NoMedia,
         ):
             self._busy = False
             self._phase = None
