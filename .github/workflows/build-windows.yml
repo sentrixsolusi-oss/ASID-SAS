@@ -46,7 +46,11 @@ jobs:
             'desktop_agent/audio/metal_detector_exit.mp3',
             'desktop_agent/audio/warehouse_incoming.mp3',
             'desktop_agent/audio/warehouse_outgoing.mp3',
-            'desktop_agent/audio/security_assistance.mp3'
+            'desktop_agent/audio/security_assistance.mp3',
+            'desktop_agent/audio/intro_metal_detector.wav',
+            'desktop_agent/audio/intro_warehouse_incoming.wav',
+            'desktop_agent/audio/intro_warehouse_outgoing.wav',
+            'desktop_agent/audio/intro_security_assistance.wav'
           )
           foreach ($file in $files) {
             if (-not (Test-Path $file)) { throw "Required file is missing: $file" }

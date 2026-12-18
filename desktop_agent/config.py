@@ -50,3 +50,10 @@ AUDIO_FILES = {
     "C": "warehouse_outgoing.mp3",
     "D": "security_assistance.mp3",
 }
+
+AUDIO_INTROS = {
+    "A": "intro_metal_detector.wav",
+    "B": "intro_warehouse_incoming.wav",
+    "C": "intro_warehouse_outgoing.wav",
+    "D": "intro_security_assistance.wav",
+}

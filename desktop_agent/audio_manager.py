@@ -4,7 +4,7 @@ from PySide6.QtMultimedia import (
     QAudioOutput
 )
 
-from config import AUDIO_DIR, AUDIO_FILES
+from config import AUDIO_DIR, AUDIO_FILES, AUDIO_INTROS
 
 
 class AudioManager(QObject):
@@ -24,6 +24,8 @@ class AudioManager(QObject):
         # the alarm timer and WebSocket events cannot start the same audio
         # twice before Qt reports PlayingState.
         self._busy = False
+        self._kind = None
+        self._phase = None
 
         self.player.setAudioOutput(
             self.audio_output
@@ -42,12 +44,33 @@ class AudioManager(QObject):
         self.error_received.emit(message)
 
     def on_media_status_changed(self, status):
-        if status in (
-            QMediaPlayer.MediaStatus.EndOfMedia,
+        if status == QMediaPlayer.MediaStatus.EndOfMedia:
+            if self._phase == "intro":
+                self._play_voice_after_intro()
+            else:
+                self._busy = False
+                self._phase = None
+                self._kind = None
+        elif status in (
             QMediaPlayer.MediaStatus.InvalidMedia,
             QMediaPlayer.MediaStatus.NoMedia,
         ):
             self._busy = False
+            self._phase = None
+
+    def _play_voice_after_intro(self):
+        filename = AUDIO_FILES.get(self._kind)
+        audio_path = AUDIO_DIR / filename if filename else None
+
+        if audio_path is None or not audio_path.exists():
+            self._busy = False
+            self._phase = None
+            self.error_received.emit(f"Audio not found: {filename}")
+            return
+
+        self._phase = "voice"
+        self.player.setSource(QUrl.fromLocalFile(str(audio_path)))
+        self.player.play()
 
     def play(self, kind):
 
@@ -55,13 +78,15 @@ class AudioManager(QObject):
             return False
 
         filename = AUDIO_FILES.get(kind)
+        intro_filename = AUDIO_INTROS.get(kind)
 
-        if not filename:
+        if not filename or not intro_filename:
             return False
 
         audio_path = AUDIO_DIR / filename
+        intro_path = AUDIO_DIR / intro_filename
 
-        if not audio_path.exists():
+        if not audio_path.exists() or not intro_path.exists():
 
             self.error_received.emit(
                 f"Audio not found: {filename}"
@@ -71,12 +96,10 @@ class AudioManager(QObject):
 
         self.player.stop()
         self._busy = True
+        self._kind = kind
+        self._phase = "intro"
 
-        self.player.setSource(
-            QUrl.fromLocalFile(
-                str(audio_path)
-            )
-        )
+        self.player.setSource(QUrl.fromLocalFile(str(intro_path)))
 
         self.player.play()
 
@@ -94,6 +117,8 @@ class AudioManager(QObject):
 
     def stop(self):
         self._busy = False
+        self._kind = None
+        self._phase = None
         self.player.stop()
 
     def test_speaker(self):
