@@ -21,8 +21,8 @@ from PySide6.QtWidgets import (
 from config import (
     APP_NAME,
     APP_VERSION,
-    ALARM_REPEAT_INTERVAL,
-    MAX_ALARM_REPEATS
+    ALARM_GAP,
+    ALARM_MAX_DURATION
 )
 
 from api_client import APIClient
@@ -48,7 +48,8 @@ class SecurityAgent(QMainWindow):
 
         self.revision = 0
         self.last_played = {}
-        self.play_counts = {}
+        self.alarm_started_at = {}
+        self.next_alarm_at = {}
         self.auto_completing = set()
         self.current_alarm_id = None
 
@@ -536,9 +537,14 @@ class SecurityAgent(QMainWindow):
             if alert_id in self.alerts
         }
 
-        self.play_counts = {
-            alert_id: count
-            for alert_id, count in self.play_counts.items()
+        self.alarm_started_at = {
+            alert_id: started
+            for alert_id, started in self.alarm_started_at.items()
+            if alert_id in self.alerts
+        }
+        self.next_alarm_at = {
+            alert_id: next_at
+            for alert_id, next_at in self.next_alarm_at.items()
             if alert_id in self.alerts
         }
 
@@ -667,7 +673,8 @@ class SecurityAgent(QMainWindow):
 
                 self.alerts.pop(alert_id, None)
                 self.last_played.pop(alert_id, None)
-                self.play_counts.pop(alert_id, None)
+                self.alarm_started_at.pop(alert_id, None)
+                self.next_alarm_at.pop(alert_id, None)
 
             else:
 
@@ -780,9 +787,6 @@ class SecurityAgent(QMainWindow):
         if self.exiting:
             return
 
-        if self.audio.is_busy():
-            return
-
         waiting = [
             alert
             for alert in self.alerts.values()
@@ -792,36 +796,29 @@ class SecurityAgent(QMainWindow):
         for alert in waiting:
             alert_id = alert["id"]
             if (
-                self.play_counts.get(alert_id, 0) >= MAX_ALARM_REPEATS
+                alert_id in self.alarm_started_at
+                and monotonic() - self.alarm_started_at[alert_id]
+                >= ALARM_MAX_DURATION
                 and alert_id not in self.auto_completing
             ):
+                if self.current_alarm_id == alert_id:
+                    self.audio.stop()
                 self.auto_completing.add(alert_id)
                 self.executor.submit(
                     self.execute_action,
                     alert_id,
                     "complete"
                 )
+
+        if self.audio.is_busy():
+            return
 
         if self.current_alarm_id is not None:
             alert_id = self.current_alarm_id
             alert = self.alerts.get(alert_id, {})
 
-            if (
-                alert.get("status") == "Waiting"
-                and self.play_counts.get(alert_id, 0) >= MAX_ALARM_REPEATS
-                and alert_id not in self.auto_completing
-            ):
-                self.auto_completing.add(alert_id)
-                self.executor.submit(
-                    self.execute_action,
-                    alert_id,
-                    "complete"
-                )
-            elif alert.get("status") == "Waiting":
-                # Start the repeat interval after the MP3 has finished.
-                self.last_played[alert_id] = (
-                    monotonic() + ALARM_REPEAT_INTERVAL
-                )
+            if alert.get("status") == "Waiting":
+                self.next_alarm_at[alert_id] = monotonic() + ALARM_GAP
 
             self.current_alarm_id = None
 
@@ -835,10 +832,12 @@ class SecurityAgent(QMainWindow):
         eligible = [
             alert
             for alert in waiting
-            if self.play_counts.get(alert["id"], 0) < MAX_ALARM_REPEATS
-            if now - self.last_played.get(
+            if now < self.alarm_started_at.get(
+                alert["id"], now
+            ) + ALARM_MAX_DURATION
+            if now >= self.next_alarm_at.get(
                 alert["id"], float("-inf")
-            ) >= ALARM_REPEAT_INTERVAL
+            )
         ]
 
         if not eligible:
@@ -855,11 +854,8 @@ class SecurityAgent(QMainWindow):
         alert = eligible[0]
 
         self.current_alarm_id = alert["id"]
-
+        self.alarm_started_at.setdefault(alert["id"], now)
         self.last_played[alert["id"]] = now
-        self.play_counts[alert["id"]] = (
-            self.play_counts.get(alert["id"], 0) + 1
-        )
 
         if not self.audio.play(alert.get("kind")):
 
