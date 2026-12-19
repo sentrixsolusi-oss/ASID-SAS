@@ -796,6 +796,8 @@ class SecurityAgent(QMainWindow):
 
         for alert in waiting:
             alert_id = alert["id"]
+            if self.audio.is_busy() and alert_id == self.current_alarm_id:
+                continue
             if (
                 self.play_counts.get(alert_id, 0) >= ALARM_REPEATS
                 and alert_id not in self.auto_completing
