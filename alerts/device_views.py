@@ -123,6 +123,15 @@ def device_action(request):
 
         elif action == 'complete':
 
+            # Auto-close is intentionally idempotent. A retry after a
+            # timeout must not turn an already completed request into 409.
+            if alert.filter(status='Completed').exists():
+                return JsonResponse({
+                    'ok': True,
+                    'id': alert_id,
+                    'status': 'Completed'
+                })
+
             updated = alert.filter(
                 status__in=('Waiting', 'Acknowledged')
             ).update(
