@@ -22,7 +22,7 @@ from config import (
     APP_NAME,
     APP_VERSION,
     ALARM_GAP,
-    ALARM_MAX_DURATION
+    ALARM_REPEATS
 )
 
 from api_client import APIClient
@@ -48,7 +48,7 @@ class SecurityAgent(QMainWindow):
 
         self.revision = 0
         self.last_played = {}
-        self.alarm_started_at = {}
+        self.play_counts = {}
         self.next_alarm_at = {}
         self.auto_completing = set()
         self.current_alarm_id = None
@@ -537,9 +537,9 @@ class SecurityAgent(QMainWindow):
             if alert_id in self.alerts
         }
 
-        self.alarm_started_at = {
-            alert_id: started
-            for alert_id, started in self.alarm_started_at.items()
+        self.play_counts = {
+            alert_id: count
+            for alert_id, count in self.play_counts.items()
             if alert_id in self.alerts
         }
         self.next_alarm_at = {
@@ -673,7 +673,7 @@ class SecurityAgent(QMainWindow):
 
                 self.alerts.pop(alert_id, None)
                 self.last_played.pop(alert_id, None)
-                self.alarm_started_at.pop(alert_id, None)
+                self.play_counts.pop(alert_id, None)
                 self.next_alarm_at.pop(alert_id, None)
 
             else:
@@ -796,9 +796,7 @@ class SecurityAgent(QMainWindow):
         for alert in waiting:
             alert_id = alert["id"]
             if (
-                alert_id in self.alarm_started_at
-                and monotonic() - self.alarm_started_at[alert_id]
-                >= ALARM_MAX_DURATION
+                self.play_counts.get(alert_id, 0) >= ALARM_REPEATS
                 and alert_id not in self.auto_completing
             ):
                 if self.current_alarm_id == alert_id:
@@ -832,9 +830,7 @@ class SecurityAgent(QMainWindow):
         eligible = [
             alert
             for alert in waiting
-            if now < self.alarm_started_at.get(
-                alert["id"], now
-            ) + ALARM_MAX_DURATION
+            if self.play_counts.get(alert["id"], 0) < ALARM_REPEATS
             if now >= self.next_alarm_at.get(
                 alert["id"], float("-inf")
             )
@@ -843,18 +839,14 @@ class SecurityAgent(QMainWindow):
         if not eligible:
             return
 
-        # Prioritize requests that have never
-        # been played or were played longest ago
-        eligible.sort(
-            key=lambda alert: self.last_played.get(
-                alert["id"], float("-inf")
-            )
-        )
-
+        # The API queue is ordered by creation time. Always finish the
+        # oldest request before starting the next one (FIFO, no overlap).
         alert = eligible[0]
 
         self.current_alarm_id = alert["id"]
-        self.alarm_started_at.setdefault(alert["id"], now)
+        self.play_counts[alert["id"]] = (
+            self.play_counts.get(alert["id"], 0) + 1
+        )
         self.last_played[alert["id"]] = now
 
         if not self.audio.play(alert.get("kind")):
