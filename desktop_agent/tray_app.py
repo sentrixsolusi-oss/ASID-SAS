@@ -22,7 +22,8 @@ from config import (
     APP_NAME,
     APP_VERSION,
     ALARM_GAP,
-    ALARM_REPEATS
+    ALARM_REPEATS,
+    QUEUE_POLL_INTERVAL
 )
 
 from api_client import APIClient
@@ -73,12 +74,12 @@ class SecurityAgent(QMainWindow):
         )
         self.alarm_timer.start(500)
 
-        # Backup synchronization every 10 seconds
+        # REST fallback keeps alarms working while WebSocket reconnects.
         self.sync_timer = QTimer(self)
         self.sync_timer.timeout.connect(
             self.sync_queue
         )
-        self.sync_timer.start(10000)
+        self.sync_timer.start(QUEUE_POLL_INTERVAL * 1000)
 
         self.client.start()
         self.sync_queue()
