@@ -1,12 +1,43 @@
 
 import logging
+from datetime import timedelta
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.db import connection, transaction
 from django.utils import timezone
 
+from .models import Alert
 
 logger = logging.getLogger(__name__)
+
+
+def _lock_request_kind(kind):
+    if connection.vendor != "postgresql":
+        return
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            [f"sas-request-kind:{kind}"],
+        )
+
+
+def create_alert(*, kind, name, voice):
+    with transaction.atomic():
+        _lock_request_kind(kind)
+        duplicate = Alert.objects.filter(
+            kind=kind,
+            created__gte=timezone.now() - timedelta(seconds=30),
+        ).exists()
+        if duplicate:
+            return None
+
+        alert = Alert.objects.create(kind=kind)
+        transaction.on_commit(
+            lambda: broadcast_new_alert(alert, name, voice)
+        )
+        return alert
 
 
 def broadcast_alert(payload):

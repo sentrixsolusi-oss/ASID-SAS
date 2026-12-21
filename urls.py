@@ -15,6 +15,8 @@ urlpatterns = [
 
     path('api/action/', views.action),
 
+    path('api/internal/alerts/', views.internal_alert, name='internal_alert'),
+
     path(
         'api/device/status/',
         device_views.device_status

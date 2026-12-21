@@ -1,21 +1,22 @@
 
 import os
 import secrets
-from datetime import timedelta
 
 from django.shortcuts import render, redirect
 from django.contrib.admin.views.decorators import staff_member_required
+from django.conf import settings
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.http import JsonResponse
 from django.utils import timezone
-from django.db import connection, transaction
+from django.db import transaction
 from django.utils.crypto import salted_hmac
 
 from .models import Alert
 
 from .services import (
-    broadcast_new_alert,
     broadcast_status_update,
+    create_alert,
 )
 
 KINDS = {
@@ -37,18 +38,6 @@ KINDS = {
         'Mohon bantuan Security.'
     ),
 }
-
-
-def lock_request_kind(kind):
-    """Serialize duplicate checks for the same request kind on PostgreSQL."""
-    if connection.vendor != 'postgresql':
-        return
-
-    with connection.cursor() as cursor:
-        cursor.execute(
-            'SELECT pg_advisory_xact_lock(hashtext(%s))',
-            [f'sas-request-kind:{kind}']
-        )
 
 
 def request_page(request):
@@ -99,39 +88,18 @@ def request_page(request):
                 msg = 'Jenis request tidak valid.'
 
             else:
-                with transaction.atomic():
-
-                    lock_request_kind(kind)
-
-                    duplicate = Alert.objects.filter(
-                        kind=kind,
-                        created__gte=timezone.now() -
-                        timedelta(seconds=30)
-                    ).exists()
-
-                    if duplicate:
-                        msg = (
-                            'Request serupa baru dikirim. '
-                            'Mohon tunggu Security.'
-                        )
-
-                    else:
-                        alert = Alert.objects.create(kind=kind)
-
-                        transaction.on_commit(
-                            lambda: broadcast_new_alert(
-                                alert,
-                                KINDS[kind][0],
-                                KINDS[kind][1]
-                            )
-                        )
-
-                        request.session['sas_message'] = (
-                            f'Request #{alert.pk} berhasil dikirim. '
-                            'Mohon tunggu Security.'
-                        )
-
-                        return redirect(request.path)
+                alert = create_alert(
+                    kind=kind,
+                    name=KINDS[kind][0],
+                    voice=KINDS[kind][1],
+                )
+                if alert is None:
+                    msg = 'Request serupa baru dikirim. Mohon tunggu Security.'
+                else:
+                    request.session['sas_message'] = (
+                        f'Request #{alert.pk} berhasil dikirim. Mohon tunggu Security.'
+                    )
+                    return redirect(request.path)
 
     if not msg:
         msg = request.session.pop('sas_message', '')
@@ -219,3 +187,39 @@ def action(request):
         )
 
     return JsonResponse({'ok': bool(n)})
+
+
+@csrf_exempt
+@require_POST
+def internal_alert(request):
+    expected_token = settings.INTERNAL_ALERT_TOKEN
+    scheme, _, supplied_token = request.headers.get(
+        'Authorization', ''
+    ).partition(' ')
+
+    if (
+        scheme.lower() != 'bearer'
+        or not expected_token
+        or not secrets.compare_digest(supplied_token, expected_token)
+    ):
+        return JsonResponse({'detail': 'Unauthorized.'}, status=401)
+
+    kind = request.POST.get('kind', '')
+    if kind not in KINDS:
+        return JsonResponse({'detail': 'Invalid alert kind.'}, status=400)
+
+    alert = create_alert(
+        kind=kind,
+        name=KINDS[kind][0],
+        voice=KINDS[kind][1],
+    )
+    if alert is None:
+        return JsonResponse(
+            {'detail': 'A matching request was recently sent.'},
+            status=409,
+        )
+
+    return JsonResponse(
+        {'id': alert.pk, 'status': alert.status},
+        status=201,
+    )

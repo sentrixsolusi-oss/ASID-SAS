@@ -1,6 +1,7 @@
 import os
 import dj_database_url
 SECRET_KEY=os.environ['SECRET_KEY']
+INTERNAL_ALERT_TOKEN=os.getenv('INTERNAL_ALERT_TOKEN','')
 DEBUG=False
 ALLOWED_HOSTS=['localhost','127.0.0.1']+[x for x in [os.getenv('RAILWAY_PUBLIC_DOMAIN'),os.getenv('PUBLIC_DOMAIN')] if x]
 CSRF_TRUSTED_ORIGINS=['https://'+x for x in ALLOWED_HOSTS if x not in ['localhost','127.0.0.1']]
